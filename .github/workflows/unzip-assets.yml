@@ -1,0 +1,37 @@
+name: Unzip assets
+on:
+  push:
+    paths:
+      - '*.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract assets
+        run: |
+          set -e
+          ls -la
+          rm -rf /tmp/pkg && mkdir -p /tmp/pkg assets
+          for z in *.zip; do unzip -o -q "$z" -d /tmp/pkg; done
+          find /tmp/pkg -maxdepth 4 -type f | head -100
+          SRC=$(find /tmp/pkg -type d -name assets | head -1)
+          if [ -z "$SRC" ]; then
+            F=$(find /tmp/pkg -name 'original-landing.webp' | head -1)
+            SRC=$(dirname "$F")
+          fi
+          echo "Assets source: $SRC"
+          cp -R "$SRC"/. assets/
+          rm -f *.zip
+          ls -la assets
+      - name: Commit assets
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet && echo 'No changes' && exit 0
+          git commit -m 'Add assets from uploaded zip'
+          git push
